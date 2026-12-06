@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Jason vs Victor - 3D RPG</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: #070b14;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(7, 11, 20, 0.96);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 10px;
+    }
+
+    @media (orientation: portrait) {
+      #rotate-overlay {
+        display: flex;
+      }
+    }
+
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 14px;
+      background: rgba(15, 23, 42, 0.88);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fbbf24;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .hp-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
+    .hp-bar {
+      width: 76px;
+      height: 9px;
+      background: #334155;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.2s ease;
+    }
+
+    .hp-fill.enemy {
+      background: linear-gradient(90deg, #ef4444, #f87171);
+    }
+
+    #stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #start-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(7, 11, 20, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px 24px;
+    }
+
+    #start-screen h1 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 4vw, 34px);
+      color: #fbbf24;
+    }
+
+    #start-screen p {
+      margin: 0 0 16px;
+      max-width: 620px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    #start-btn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      border: none;
+      padding: 11px 26px;
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    #banner {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    #dialogue-box {
+      display: none;
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(88%, 640px);
+      max-height: 45%;
+      z-index: 35;
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid #fbbf24;
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    #dialogue-speaker {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fbbf24;
+      margin-bottom: 4px;
+    }
+
+    #dialogue-text {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #f1f5f9;
+      margin-bottom: 8px;
+      max-height: 78px;
+      overflow-y: auto;
+    }
+
+    .dialogue-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    #next-btn {
+      background: #fbbf24;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+      background: rgba(15, 23, 42, 0.94);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .pad {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .ctrl-btn {
+      min-width: 52px;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(30, 41, 59, 0.96);
+      color: #f8fafc;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: #f59e0b;
+      color: #0f172a;
+      transform: scale(0.95);
+    }
+
+    .btn-attack {
+      background: rgba(220, 38, 38, 0.9);
+      border-color: #f87171;
+    }
+
+    .btn-dodge {
+      background: rgba(2, 132, 199, 0.9);
+      border-color: #38bdf8;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="rotate-overlay">
+    <div style="font-size: 40px;">📱↔️</div>
+    <h2>மொபைலை Landscape Mode-ல் திருப்பவும்</h2>
+    <p>இந்த 3D கேம் அகலவாக்கு (Landscape) திரையில் சிறப்பாகச் செயல்படும்.</p>
+  </div>
+
+  <div id="game-wrapper">
+    <div id="top-hud">
+      <div class="hud-group">
+        <span class="badge" id="mission-badge">மிஷன் 1: ஏர்போர்ட்</span>
+        <span id="location-label">DUBAI ✈️ CHENNAI AIRPORT</span>
+      </div>
+      <div class="hud-group">
+        <div class="hp-box">
+          <span>ஜேசன்</span>
+          <div class="hp-bar"><div class="hp-fill" id="jason-hp-bar"></div></div>
+          <span id="jason-hp-text">100</span>
+        </div>
+        <div class="hp-box" id="enemy-hud" style="display: none;">
+          <span>விக்டர்</span>
+          <div class="hp-bar"><div class="hp-fill enemy" id="victor-hp-bar"></div></div>
+          <span id="victor-hp-text">100</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="stage">
+      <div id="banner">தொடங்க 'Start Game' அழுத்தவும்</div>
+
+      <div id="start-screen">
+        <h1>JASON VS VICTOR 3D</h1>
+        <p>
+          ஜேசன், ஆனி, விக்டர் மற்றும் போலீஸ்காரருடன் கூடிய Third-Person 3D RPG.
+          ஏர்போர்ட், கார் பயணம், அண்டை வீட்டு மோதல், போலீஸ் லாக்அப் மற்றும் இறுதிப் போர்!
+        </p>
+        <button id="start-btn" type="button">விளையாட்டைத் தொடங்கு (Start Game)</button>
+      </div>
+
+      <div id="dialogue-box">
+        <div id="dialogue-speaker">கதை (NARRATOR)</div>
+        <div id="dialogue-text"></div>
+        <div class="dialogue-footer">
+          <button id="next-btn" type="button">அடுத்து (Next) ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="controls-bar">
+      <div class="pad">
+        <button class="ctrl-btn" id="btn-left" type="button">◀</button>
+        <button class="ctrl-btn" id="btn-right" type="button">▶</button>
+      </div>
+      <div class="pad">
+        <button class="ctrl-btn btn-dodge" id="btn-dodge" type="button">Dodge</button>
+        <button class="ctrl-btn btn-attack" id="btn-attack" type="button">Attack 👊</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    const stage = document.getElementById("stage");
+    const startScreen = document.getElementById("start-screen");
+    const startBtn = document.getElementById("start-btn");
+    const banner = document.getElementById("banner");
+    const dialogueBox = document.getElementById("dialogue-box");
+    const dialogueSpeaker = document.getElementById("dialogue-speaker");
+    const dialogueText = document.getElementById("dialogue-text");
+    const nextBtn = document.getElementById("next-btn");
+
+    const missionBadge = document.getElementById("mission-badge");
+    const locationLabel = document.getElementById("location-label");
+    const jasonHpBar = document.getElementById("jason-hp-bar");
+    const jasonHpText = document.getElementById("jason-hp-text");
+    const enemyHud = document.getElementById("enemy-hud");
+    const victorHpBar = document.getElementById("victor-hp-bar");
+    const victorHpText = document.getElementById("victor-hp-text");
+
+    const btnLeft = document.getElementById("btn-left");
+    const btnRight = document.getElementById("btn-right");
+    const btnDodge = document.getElementById("btn-dodge");
+    const btnAttack = document.getElementById("btn-attack");
+
+    // Three.js Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 24, 65);
+
+    const camera = new THREE.PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    stage.prepend(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 1.1);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+    dirLight.position.set(10, 18, 12);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Environment Group
+    const envGroup = new THREE.Group();
+    scene.add(envGroup);
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+    const groundMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 1, 30), groundMat);
+    groundMesh.position.set(0, -0.5, 0);
+    groundMesh.receiveShadow = true;
+    envGroup.add(groundMesh);
+
+    function clearProps() {
+      while (envGroup.children.length > 1) {
+        envGroup.remove(envGroup.children[1]);
+      }
+    }
+
+    function buildEnvironment(mode) {
+      clearProps();
+      if (mode === "airport") {
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog.color.setHex(0x7dd3fc);
+        groundMat.color.setHex(0x475569);
+
+        const terminal = new THREE.Mesh(
+          new THREE.BoxGeometry(16, 5, 3),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+        );
+        terminal.position.set(-4, 2.5, -6);
+        terminal.castShadow = true;
+        envGroup.add(terminal);
+
+        const roof = new THREE.Mesh(
+          new THREE.BoxGeometry(17, 0.5, 4),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7 })
+        );
+        roof.position.set(-4, 5.2, -6);
+        envGroup.add(roof);
+      } else if (mode === "car") {
+        scene.background = new THREE.Color(0x38bdf8);
+        scene.fog.color.setHex(0x38bdf8);
+        groundMat.color.setHex(0x1e293b);
+
+        for (let i = -25; i <= 25; i += 6) {
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(3, 0.05, 0.3),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15 })
+          );
+          stripe.position.set(i, 0.03, 0);
+          envGroup.add(stripe);
+        }
+      } else if (mode === "neighborhood" || mode === "fight") {
+        scene.background = new THREE.Color(0x93c5fd);
+        scene.fog.color.setHex(0x93c5fd);
+        groundMat.color.setHex(0x3f6212);
+
+        const jasonHouse = new THREE.Mesh(
+          new THREE.BoxGeometry(7, 4.2, 5),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+        );
+        jasonHouse.position.set(-8, 2.1, -5.5);
+        jasonHouse.castShadow = true;
+        envGroup.add(jasonHouse);
+
+        const victorHouse = new THREE.Mesh(
+          new THREE.BoxGeometry(7.5, 4.5, 5),
+          new THREE.MeshStandardMaterial({ color: 0x78716c })
+        );
+        victorHouse.position.set(8, 2.25, -5.5);
+        victorHouse.castShadow = true;
+        envGroup.add(victorHouse);
+      } else if (mode === "lockup") {
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog.color.setHex(0x0f172a);
+        groundMat.color.setHex(0x1e293b);
+
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(24, 6, 1),
+          new THREE.MeshStandardMaterial({ color: 0x334155 })
+        );
+        wall.position.set(0, 3, -5);
+        envGroup.add(wall);
+
+        const barMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+        for (let x = -5; x <= 5; x += 1.2) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.5, 10), barMat);
+          bar.position.set(x, 2.25, 2.5);
+          envGroup.add(bar);
+        }
+      }
+    }
+
+    // Character Builders matching Jason, Annie, Victor, Police Officer
+    function makeLimbs(parent, shirtMat, pantsMat, scale = 1) {
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.26 * scale, 0.85 * scale, 0.28 * scale), pantsMat);
+      leftLeg.position.set(-0.2 * scale, 0.425 * scale, 0);
+      leftLeg.castShadow = true;
+
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.26 * scale, 0.85 * scale, 0.28 * scale), pantsMat);
+      rightLeg.position.set(0.2 * scale, 0.425 * scale, 0);
+      rightLeg.castShadow = true;
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75 * scale, 0.95 * scale, 0.42 * scale), shirtMat);
+      torso.position.set(0, 1.32 * scale, 0);
+      torso.castShadow = true;
+
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.22 * scale, 0.78 * scale, 0.24 * scale), shirtMat);
+      leftArm.position.set(-0.5 * scale, 1.3 * scale, 0);
+      leftArm.castShadow = true;
+
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.22 * scale, 0.78 * scale, 0.24 * scale), shirtMat);
+      rightArm.position.set(0.5 * scale, 1.3 * scale, 0);
+      rightArm.castShadow = true;
+
+      parent.add(leftLeg, rightLeg, torso, leftArm, rightArm);
+      return { leftLeg, rightLeg, leftArm, rightArm, torso };
+    }
+
+    function createJason() {
+      const g = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xeab38a });
+      const hair = new THREE.MeshStandardMaterial({ color: 0x111827 });
+      const jacket = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
+      const jeans = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+
+      const limbs = makeLimbs(g, jacket, jeans, 1);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.56, 0.5), skin);
+      head.position.set(0, 2.08, 0);
+      head.castShadow = true;
+
+      const hairCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.54), hair);
+      hairCap.position.set(0, 2.34, 0.02);
+      g.add(head, hairCap);
+
+      // Travel bag
+      const bag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 0.35, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      bag.position.set(-0.62, 0.75, 0.1);
+      g.add(bag);
+
+      g.userData = { limbs, bag };
+      return g;
+    }
+
+    function createAnnie() {
+      const g = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xf1c29b });
+      const hair = new THREE.MeshStandardMaterial({ color: 0x6b3e26 });
+      const top = new THREE.MeshStandardMaterial({ color: 0xf472b6 });
+      const jeans = new THREE.MeshStandardMaterial({ color: 0x3b82f6 });
+
+      const limbs = makeLimbs(g, top, jeans, 0.94);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.48), skin);
+      head.position.set(0, 1.94, 0);
+      head.castShadow = true;
+
+      const hairBun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), hair);
+      hairBun.position.set(0, 2.28, -0.05);
+
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.45, 0.2), hair);
+      hairBack.position.set(0, 1.92, -0.22);
+
+      g.add(head, hairBun, hairBack);
+      g.userData = { limbs };
+      return g;
+    }
+
+    function createVictor(isBoss = false) {
+      const s = isBoss ? 1.32 : 1.08;
+      const g = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xc58b63 });
+      const hair = new THREE.MeshStandardMaterial({ color: 0x3f2e21 });
+      const shirt = new THREE.MeshStandardMaterial({ color: isBoss ? 0x991b1b : 0x18181b });
+      const pants = new THREE.MeshStandardMaterial({ color: 0x57534e });
+
+      const limbs = makeLimbs(g, shirt, pants, s);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.58 * s, 0.58 * s, 0.54 * s), skin);
+      head.position.set(0, 2.12 * s, 0);
+      head.castShadow = true;
+
+      const beardHair = new THREE.Mesh(new THREE.BoxGeometry(0.6 * s, 0.24 * s, 0.56 * s), hair);
+      beardHair.position.set(0, 2.38 * s, 0);
+
+      g.add(head, beardHair);
+      g.userData = { limbs, shirtMat: shirt, baseColor: isBoss ? 0x991b1b : 0x18181b };
+      return g;
+    }
+
+    function createPolice() {
+      const g = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xd49a6a });
+      const khaki = new THREE.MeshStandardMaterial({ color: 0xc2a878 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+
+      const limbs = makeLimbs(g, khaki, khaki, 1.02);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.56, 0.5), skin);
+      head.position.set(0, 2.1, 0);
+      head.castShadow = true;
+
+      const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 16), dark);
+      capBrim.position.set(0, 2.38, 0.05);
+      const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.48), khaki);
+      capTop.position.set(0, 2.48, 0);
+
+      g.add(head, capBrim, capTop);
+      g.userData = { limbs };
+      return g;
+    }
+
+    function createCar() {
+      const car = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 1.0, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0xeab308 })
+      );
+      body.position.y = 0.85;
+      body.castShadow = true;
+
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.75, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
+      );
+      cabin.position.set(-0.2, 1.65, 0);
+      cabin.castShadow = true;
+
+      const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14);
+      wheelGeo.rotateX(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+
+      const positions = [
+        [-1.1, 0.42, 0.92],
+        [1.1, 0.42, 0.92],
+        [-1.1, 0.42, -0.92],
+        [1.1, 0.42, -0.92]
+      ];
+      const wheels = positions.map(([x, y, z]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(x, y, z);
+        car.add(w);
+        return w;
+      });
+
+      car.add(body, cabin);
+      car.userData = { wheels };
+      return car;
+    }
+
+    // Entities
+    const jasonMesh = createJason();
+    scene.add(jasonMesh);
+
+    const annieMesh = createAnnie();
+    annieMesh.visible = false;
+    scene.add(annieMesh);
+
+    let victorMesh = createVictor(false);
+    victorMesh.visible = false;
+    scene.add(victorMesh);
+
+    const policeMesh = createPolice();
+    policeMesh.visible = false;
+    scene.add(policeMesh);
+
+    const carMesh = createCar();
+    carMesh.visible = false;
+    scene.add(carMesh);
+
+    const state = {
+      started: false,
+      scene: "airport",
+      input: { left: false, right: false },
+      jason: { x: -7, z: 0, hp: 100, maxHp: 100, atk: 20, cooldown: 0, dodgeTimer: 0, punchTimer: 0 },
+      victor: { x: 7, z: 0, hp: 100, maxHp: 100, atk: 15, active: false, isBoss: false, cooldown: 0, hitFlash: 0, punchTimer: 0 },
+      carX: -12,
+      dialogueQueue: [],
+      dialogueIndex: 0,
+      onDialogueComplete: null
+    };
+
+    function updateHud() {
+      jasonHpBar.style.width = `${Math.max(0, (state.jason.hp / state.jason.maxHp) * 100)}%`;
+      jasonHpText.textContent = Math.max(0, Math.ceil(state.jason.hp));
+
+      if (state.victor.active) {
+        enemyHud.style.display = "flex";
+        victorHpBar.style.width = `${Math.max(0, (state.victor.hp / state.victor.maxHp) * 100)}%`;
+        victorHpText.textContent = Math.max(0, Math.ceil(state.victor.hp));
+      } else {
+        enemyHud.style.display = "none";
+      }
+    }
+
+    function openDialogue(lines, onComplete = null) {
+      state.dialogueQueue = lines;
+      state.dialogueIndex = 0;
+      state.onDialogueComplete = onComplete;
+      dialogueSpeaker.textContent = lines[0].speaker;
+      dialogueText.textContent = lines[0].text;
+      dialogueBox.style.display = "block";
+    }
+
+    function advanceDialogue() {
+      state.dialogueIndex++;
+      if (state.dialogueIndex < state.dialogueQueue.length) {
+        const cur = state.dialogueQueue[state.dialogueIndex];
+        dialogueSpeaker.textContent = cur.speaker;
+        dialogueText.textContent = cur.text;
+      } else {
+        dialogueBox.style.display = "none";
+        const cb = state.onDialogueComplete;
+        state.onDialogueComplete = null;
+        if (cb) cb();
+      }
+    }
+
+    nextBtn.addEventListener("click", advanceDialogue);
+
+    function setVictorModel(isBoss) {
+      scene.remove(victorMesh);
+      victorMesh = createVictor(isBoss);
+      victorMesh.visible = state.victor.active;
+      scene.add(victorMesh);
+    }
+
+    function startAirportScene() {
+      state.scene = "airport";
+      buildEnvironment("airport");
+      jasonMesh.visible = true;
+      annieMesh.visible = true;
+      policeMesh.visible = false;
+      carMesh.visible = false;
+      state.victor.active = false;
+      victorMesh.visible = false;
+
+      state.jason.x = -7;
+      state.jason.z = 0;
+      annieMesh.position.set(6.5, 0, 0);
+      annieMesh.rotation.y = -Math.PI / 2;
+
+      missionBadge.textContent = "மிஷன் 1: ஏர்போர்ட்";
+      locationLabel.textContent = "DUBAI ✈️ CHENNAI AIRPORT";
+      banner.textContent = "வலது (▶) அழுத்தி ஆனியைச் சந்திக்கவும்.";
+      updateHud();
+
+      openDialogue([
+        { speaker: "கதை (NARRATOR)", text: "துபாயிலிருந்து வந்த ஜேசன் சென்னை ஏர்போர்ட்டில் தங்கை ஆனியைச் சந்திக்கிறார்." },
+        { speaker: "ஆனி (ANNIE)", text: "அண்ணா ஜேசன்! வாங்க, கார் ரெடியா இருக்கு. வீட்டுக்குப் போகலாம்!" }
+      ]);
+    }
+
+    function startCarScene() {
+      state.scene = "car";
+      buildEnvironment("car");
+      jasonMesh.visible = false;
+      annieMesh.visible = false;
+      policeMesh.visible = false;
+      victorMesh.visible = false;
+      carMesh.visible = true;
+      state.carX = -12;
+
+      missionBadge.textContent = "மிஷன் 2: கார் பயணம்";
+      locationLabel.textContent = "AIRPORT → NEIGHBORHOOD";
+      banner.textContent = "வலது (▶) அழுத்தி காரை வீட்டுக்கு ஓட்டிச் செல்லவும்.";
+
+      openDialogue([
+        { speaker: "ஆனி (ANNIE)", text: "ஜேசன், பக்கத்து வீட்டு விக்டர் ரொம்ப கோபக்காரன். கவனமா இருங்க." },
+        { speaker: "ஜேசன் (JASON)", text: "பார்க்கலாம் ஆனி, எதுவா இருந்தாலும் நான் பார்த்துக்கிறேன்." }
+      ]);
+    }
+
+    function startFight1Scene() {
+      state.scene = "fight1";
+      buildEnvironment("neighborhood");
+      jasonMesh.visible = true;
+      annieMesh.visible = false;
+      policeMesh.visible = false;
+      carMesh.visible = false;
+
+      state.jason.x = -6.5;
+      state.victor.active = true;
+      state.victor.isBoss = false;
+      state.victor.x = 6.5;
+      state.victor.hp = 100;
+      state.victor.maxHp = 100;
+      state.victor.atk = 14;
+      setVictorModel(false);
+      victorMesh.visible = true;
+
+      missionBadge.textContent = "மிஷன் 3: விக்டருடன் மோதல்";
+      locationLabel.textContent = "NEIGHBORHOOD SHOWDOWN";
+      banner.textContent = "விக்டரிடம் சென்று Attack 👊 அழுத்தி வீழ்த்துங்கள்!";
+      updateHud();
+
+      openDialogue([
+        { speaker: "விக்டர் (VICTOR)", text: "ஏய் ஜேசன்! என் வீட்டு முன்னாடி சத்தம் போடுறியா? வா மோதுவோம்!" },
+        { speaker: "ஜேசன் (JASON)", text: "வம்பு வளர்க்காத விக்டர். கை வச்சா பதிலடி கிடைக்கும்!" }
+      ]);
+    }
+
+    function startLockupScene() {
+      state.scene = "lockup";
+      buildEnvironment("lockup");
+      state.victor.active = false;
+      victorMesh.visible = false;
+      jasonMesh.visible = true;
+      policeMesh.visible = true;
+
+      state.jason.x = -2.2;
+      state.jason.z = 0;
+      policeMesh.position.set(1.5, 0, 1.2);
+      policeMesh.rotation.y = Math.PI;
+
+      missionBadge.textContent = "மிஷன் 4: போலீஸ் லாக்அப்";
+      locationLabel.textContent = "POLICE STATION - LOCKUP";
+      banner.textContent = "போலீஸ் விசாரணைக்குப் பிறகு இறுதிப் போர் தொடங்கும்...";
+      updateHud();
+
+      openDialogue([
+        { speaker: "போலீஸ்காரர் (POLICE OFFICER)", text: "சண்டை போட்டதுக்காக இங்கே லாக்அப்பில் இருக்கணும். அமைதியா இருங்க!" },
+        { speaker: "ஜேசன் (JASON)", text: "வெளியில வந்ததும் விக்டர் அடங்கணும் சார்." }
+      ], () => {
+        startFinalBossScene();
+      });
+    }
+
+    function startFinalBossScene() {
+      state.scene = "final_fight";
+      buildEnvironment("fight");
+      policeMesh.visible = false;
+      jasonMesh.visible = true;
+      state.jason.x = -7;
+      state.jason.hp = 100;
+
+      state.victor.active = true;
+      state.victor.isBoss = true;
+      state.victor.x = 7;
+      state.victor.hp = 160;
+      state.victor.maxHp = 160;
+      state.victor.atk = 22;
+      setVictorModel(true);
+      victorMesh.visible = true;
+
+      missionBadge.textContent = "மிஷன் 5: இறுதிப் போர் (BOSS)";
+      locationLabel.textContent = "FINAL BATTLE - VICTOR BOSS";
+      banner.textContent = "விக்டர் Boss வடிவில் வருகிறார்! Dodge & Attack பயன்படுத்துங்கள்!";
+      updateHud();
+
+      openDialogue([
+        { speaker: "விக்டர் (FINAL BOSS)", text: "இப்போது எனக்கு முழு பலம்! இன்று உன்னை விடமாட்டேன் ஜேசன்!" },
+        { speaker: "ஜேசன் (JASON)", text: "எப்படியும் உன்னை வீழ்த்துவேன் விக்டர். வா!" }
+      ]);
+    }
+
+    function triggerAttack() {
+      if (!state.started || dialogueBox.style.display === "block") return;
+      if (state.jason.cooldown > 0) return;
+      state.jason.cooldown = 0.35;
+      state.jason.punchTimer = 0.2;
+
+      if ((state.scene === "fight1" || state.scene === "final_fight") && state.victor.active) {
+        const dist = Math.abs(state.victor.x - state.jason.x);
+        if (dist < 2.8) {
+          state.victor.hp -= state.jason.atk;
+          state.victor.hitFlash = 0.14;
+          updateHud();
+
+          if (state.victor.hp <= 0) {
+            if (state.scene === "fight1") {
+              startLockupScene();
+            } else {
+              state.scene = "end";
+              state.victor.active = false;
+              victorMesh.visible = false;
+              updateHud();
+              openDialogue([
+                { speaker: "வெற்றி (VICTORY)", text: "ஜேசன் இறுதிப் போரில் விக்டரை வீழ்த்தி வெற்றி பெற்றார்! நன்றி." }
+              ]);
+            }
+          }
+        }
+      }
+    }
+
+    function triggerDodge() {
+      if (!state.started || dialogueBox.style.display === "block") return;
+      state.jason.dodgeTimer = 0.45;
+      const dir = state.input.left ? -1 : 1;
+      state.jason.x = Math.max(-11, Math.min(11, state.jason.x + dir * 2.2));
+    }
+
+    function bindHold(btn, key) {
+      const down = (e) => { e.preventDefault(); state.input[key] = true; btn.classList.add("active"); };
+      const up = (e) => { e.preventDefault(); state.input[key] = false; btn.classList.remove("active"); };
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointerleave", up);
+      btn.addEventListener("pointercancel", up);
+    }
+
+    bindHold(btnLeft, "left");
+    bindHold(btnRight, "right");
+    btnAttack.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerAttack(); });
+    btnDodge.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDodge(); });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") state.input.left = true;
+      if (e.key === "ArrowRight" || e.key === "d") state.input.right = true;
+      if (e.key === " " || e.key === "Enter") {
+        if (dialogueBox.style.display === "block") advanceDialogue();
+        else triggerAttack();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") state.input.left = false;
+      if (e.key === "ArrowRight" || e.key === "d") state.input.right = false;
+    });
+
+    startBtn.addEventListener("click", () => {
+      state.started = true;
+      startScreen.style.display = "none";
+      startAirportScene();
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = stage.clientWidth / stage.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(stage.clientWidth, stage.clientHeight);
+    });
+
+    let lastTime = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const blocked = !state.started || dialogueBox.style.display === "block";
+
+      if (state.jason.cooldown > 0) state.jason.cooldown -= dt;
+      if (state.jason.dodgeTimer > 0) state.jason.dodgeTimer -= dt;
+      if (state.jason.punchTimer > 0) state.jason.punchTimer -= dt;
+
+      if (!blocked) {
+        const speed = 5.5;
+        if (state.scene === "car") {
+          if (state.input.right) state.carX = Math.min(12, state.carX + speed * 1.3 * dt);
+          if (state.input.left) state.carX = Math.max(-12, state.carX - speed * dt);
+          carMesh.userData.wheels.forEach((w) => { w.rotation.z -= (state.input.right ? 8 : 1) * dt; });
+          if (state.carX >= 11) {
+            startFight1Scene();
+          }
+        } else {
+          if (state.input.left) {
+            state.jason.x = Math.max(-11, state.jason.x - speed * dt);
+            jasonMesh.rotation.y = -Math.PI / 2;
+          }
+          if (state.input.right) {
+            state.jason.x = Math.min(11, state.jason.x + speed * dt);
+            jasonMesh.rotation.y = Math.PI / 2;
+          }
+
+          // Walk swing
+          const moving = state.input.left || state.input.right;
+          const swing = moving ? Math.sin(now * 0.012) * 0.5 : 0;
+          jasonMesh.userData.limbs.leftLeg.rotation.x = swing;
+          jasonMesh.userData.limbs.rightLeg.rotation.x = -swing;
+          jasonMesh.userData.limbs.rightArm.rotation.x = state.jason.punchTimer > 0 ? -1.4 : -swing;
+
+          if (state.scene === "airport" && state.jason.x > 4.6) {
+            startCarScene();
+          } else if ((state.scene === "fight1" || state.scene === "final_fight") && state.victor.active) {
+            const dx = state.jason.x - state.victor.x;
+            const dist = Math.abs(dx);
+            victorMesh.rotation.y = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
+
+            if (dist > 2.1) {
+              state.victor.x += Math.sign(dx) * (state.victor.isBoss ? 3.2 : 2.2) * dt;
+            } else if (state.victor.cooldown <= 0) {
+              state.victor.cooldown = state.victor.isBoss ? 0.95 : 1.3;
+              if (state.jason.dodgeTimer <= 0) {
+                state.jason.hp = Math.max(0, state.jason.hp - state.victor.atk);
+                updateHud();
+                if (state.jason.hp <= 0) {
+                  state.jason.hp = state.jason.maxHp;
+                  updateHud();
+                  banner.textContent = "ஜேசன் மீண்டும் எழுந்தார்! Dodge பயன்படுத்தித் தப்பிக்கவும்.";
+                }
+              }
+            }
+            if (state.victor.cooldown > 0) state.victor.cooldown -= dt;
+
+            if (state.victor.hitFlash > 0) {
+              state.victor.hitFlash -= dt;
+              victorMesh.userData.shirtMat.color.setHex(0xffffff);
+            } else {
+              victorMesh.userData.shirtMat.color.setHex(victorMesh.userData.baseColor);
+            }
+          }
+        }
+      }
+
+      jasonMesh.position.set(state.jason.x, 0, state.jason.z);
+      victorMesh.position.set(state.victor.x, 0, 0);
+      carMesh.position.set(state.carX, 0, 0);
+
+      // Third-Person Camera Follow
+      const focusX = state.scene === "car" ? state.carX : state.jason.x;
+      camera.position.lerp(new THREE.Vector3(focusX - 2.2, 4.4, 8.8), 0.1);
+      camera.lookAt(focusX + 1.5, 1.5, 0);
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
+
